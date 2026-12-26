@@ -61,13 +61,12 @@ def _split_module(source: str, module: str) -> Tuple[List[str], List[str]]:
             continue  # module docstring
         if isinstance(node, ast.ImportFrom) and node.level > 0:
             continue  # relative import resolved by concatenation
-        if isinstance(node, ast.Import):
-            imports.append(lines[node.lineno - 1].strip())
-            continue
-        if isinstance(node, ast.ImportFrom):
-            mod = node.module or ""
-            names = ", ".join(a.name + (" as " + a.asname if a.asname else "") for a in node.names)
-            imports.append("from %s import %s" % (mod, names))
+        if isinstance(node, ast.ImportFrom) and node.module == "__future__":
+            continue  # provided once by the generated header
+        if isinstance(node, (ast.Import, ast.ImportFrom)):
+            segment = ast.get_source_segment(source, node)
+            if segment:
+                imports.append(" ".join(segment.split()))
             continue
         if isinstance(node, ast.Assign):
             targets = [t.id for t in node.targets if isinstance(t, ast.Name)]

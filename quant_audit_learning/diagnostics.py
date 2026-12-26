@@ -38,6 +38,10 @@ def _finite(value: Any) -> Optional[float]:
     return f if math.isfinite(f) else None
 
 
+def _is_int(value: Any) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
 def empirical_sr_variance(
     sharpes: Sequence[float],
     min_samples: int = MIN_VAR_SAMPLES,
@@ -82,6 +86,10 @@ def deflated_sharpe_ratio(
         raise ValueError("DSR inputs must be finite numbers")
     if rf < 0:
         raise ValueError("risk_free_rate must be non-negative")
+    if not _is_int(n_trials):
+        raise ValueError("n_trials must be an integer")
+    if n_trials > 10_000_000:
+        raise ValueError("n_trials exceeds audit limit (10000000)")
     if n_trials < 2 or var <= 0:
         return None
     sr_hat = (sr - rf) / math.sqrt(ANNUALIZATION)
@@ -130,8 +138,10 @@ def diagnose(
         raise ValueError("data_hash must be a non-empty string")
     if _finite(risk_free_rate) is None or float(risk_free_rate) < 0:
         raise ValueError("risk_free_rate must be a finite non-negative number")
-    if n_trials is not None and (isinstance(n_trials, bool) or n_trials < 0):
+    if n_trials is not None and (not _is_int(n_trials) or n_trials < 0):
         raise ValueError("n_trials must be a non-negative integer or None")
+    if annualized_sr is not None and _finite(annualized_sr) is None:
+        raise ValueError("annualized_sr must be a finite number or None")
 
     warnings: List[str] = list(ledger.warnings) if ledger is not None else []
     notes: List[str] = [

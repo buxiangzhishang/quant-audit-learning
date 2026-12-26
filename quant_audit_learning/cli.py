@@ -154,8 +154,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     def add_fp(p: argparse.ArgumentParser) -> None:
         p.add_argument("--config", required=True, help="JSON config snapshot")
-        p.add_argument("--strategy-source", help="path to strategy source file")
-        p.add_argument("--strategy-code", help="strategy source text (mutually exclusive)")
+        src = p.add_mutually_exclusive_group()
+        src.add_argument("--strategy-source", help="path to strategy source file")
+        src.add_argument("--strategy-code", help="strategy source text (mutually exclusive)")
         p.add_argument(
             "--data-columns",
             required=True,

@@ -71,6 +71,10 @@ def normalize_trial(trial: Dict[str, Any]) -> Dict[str, Any]:
             raise ValueError("trial.%s must be a non-empty string" % key)
     out = dict(trial)
     out["record_id"] = dedup_key_of(trial)
+    try:
+        canonical_json(out)
+    except ValueError as exc:
+        raise ValueError("trial must contain only JSON-finite values (no NaN/Infinity)") from exc
     return out
 
 
@@ -226,7 +230,11 @@ class TrialLedger:
             )
         rec = normalize_trial(trial)
         with _PROC_LOCK, _file_lock(self.path):
-            # Re-check inside the lock in case another process replaced the file.
+            # Refresh from disk inside the lock: a stale in-memory copy would
+            # otherwise overwrite trials appended by another process/instance
+            # and silently undercount N.
+            if os.path.exists(self.path):
+                self._records = self._load()
             if self.corrupt and not allow_corrupt_ledger:
                 raise LedgerCorruptError("corrupted ledger blocks writes")
             for existing in self._records:

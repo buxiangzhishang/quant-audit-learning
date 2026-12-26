@@ -126,6 +126,17 @@ class TestLedger(unittest.TestCase):
             self.assertTrue(ledger.corrupt)
             self.assertIsNotNone(ledger.corrupt_backup)
 
+    def test_stale_instance_reloads_under_lock(self):
+        a = TrialLedger(self.path)
+        b = TrialLedger(self.path)
+        self.assertTrue(a.record(self.trial(window=1))[0])
+        self.assertTrue(b.record(self.trial(window=2))[0])
+        self.assertEqual(TrialLedger(self.path).count(self.cfg, self.dat), 2)
+
+    def test_non_finite_params_rejected(self):
+        with self.assertRaises(ValueError):
+            TrialLedger(self.path).record(self.trial(params={"x": float("nan")}))
+
 
 class TestDiagnostics(unittest.TestCase):
     def test_empirical_variance_values_and_null(self):
@@ -145,6 +156,18 @@ class TestDiagnostics(unittest.TestCase):
         self.assertLessEqual(val, 1.0)
         with self.assertRaises(ValueError):
             deflated_sharpe_ratio(0.8, 0.01, 10, risk_free_rate=-0.01)
+        with self.assertRaises(ValueError):
+            deflated_sharpe_ratio(0.8, 0.01, 1.5)
+        with self.assertRaises(ValueError):
+            deflated_sharpe_ratio(0.8, 0.01, 10 ** 9)
+
+    def test_strict_n_trials_and_annualized_sr(self):
+        with self.assertRaises(ValueError):
+            diagnose(None, "c", "d", n_trials=2.5)
+        with self.assertRaises(ValueError):
+            diagnose(None, "c", "d", n_trials=float("nan"))
+        with self.assertRaises(ValueError):
+            diagnose(None, "c", "d", annualized_sr="bad")
 
     def test_no_ledger_and_n_equals_one(self):
         cfg, _ = config_hash_of({"a": 1})
@@ -243,6 +266,10 @@ class TestCLI(unittest.TestCase):
         with self.assertRaises(SystemExit) as ctx:
             main(["record", "--config", self.cfg_path])
         self.assertEqual(ctx.exception.code, EXIT_INPUT)
+        with self.assertRaises(SystemExit) as ctx2:
+            main(["record"] + self.fp_args() + ["--strategy-code", "x=1",
+                                                "--strategy-source", "/nonexistent.py"])
+        self.assertEqual(ctx2.exception.code, EXIT_INPUT)
         self.assertEqual(
             main(["record"] + self.fp_args() + ["--params", "{bad json"]),
             EXIT_INPUT,

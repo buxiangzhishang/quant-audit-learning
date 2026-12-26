@@ -17,7 +17,7 @@ from .diagnostics import (
 from .fingerprint import bucket_of, config_hash_of, data_hash_of
 from .ledger import LEDGER_FILENAME, LedgerCorruptError, TrialLedger, normalize_trial
 
-__version__ = "0.1.0"
+__version__ = "0.1.1"
 
 __all__ = [
     "__version__",
